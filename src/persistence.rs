@@ -4,12 +4,12 @@
  * @Autor:'zhanglin'
  * @Date: 2026-02-12 16:24:00
  * @LastEditors: 'zhanglin'
- * @LastEditTime: 2026-02-13 15:40:00
+ * @LastEditTime: 2026-02-13 16:10:00
  */
 
 use crate::game::{
-    GameState, QueueAction, QueueActionKind, TemplateProfile, default_queue_policy,
-    default_templates, derive_faction_count_from_selected_cards,
+    GameState, PendingEventState, QueueAction, QueueActionKind, TemplateProfile,
+    default_queue_policy, default_templates, derive_faction_count_from_selected_cards,
 };
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -153,6 +153,9 @@ impl SaveManager {
                 "risk_pressure={:.6}\n",
                 "event_history={}\n",
                 "last_event_at={}\n",
+                "pending_event_id={}\n",
+                "pending_event_name={}\n",
+                "pending_event_risk_at_trigger={:.6}\n",
                 "created_at_unix={}\n",
                 "updated_at_unix={}\n",
                 "last_active_at_unix={}\n"
@@ -189,6 +192,21 @@ impl SaveManager {
             data.game_state.risk_pressure,
             data.game_state.event_history.join("|"),
             data.game_state.last_event_at,
+            data.game_state
+                .pending_event
+                .as_ref()
+                .map(|value| value.id.clone())
+                .unwrap_or_default(),
+            data.game_state
+                .pending_event
+                .as_ref()
+                .map(|value| value.name.clone())
+                .unwrap_or_default(),
+            data.game_state
+                .pending_event
+                .as_ref()
+                .map(|value| value.risk_at_trigger)
+                .unwrap_or(0.0),
             data.created_at_unix,
             data.updated_at_unix,
             data.last_active_at_unix
@@ -353,6 +371,25 @@ impl SaveManager {
         let last_event_at = get_opt("last_event_at")
             .and_then(|value| value.parse::<u64>().ok())
             .unwrap_or(0);
+        let pending_event = if let Some(event_id) = get_opt("pending_event_id") {
+            let event_id = event_id.trim().to_string();
+            if event_id.is_empty() {
+                None
+            } else {
+                let event_name = get_opt("pending_event_name").unwrap_or_default();
+                let risk_at_trigger = get_opt("pending_event_risk_at_trigger")
+                    .and_then(|value| value.parse::<f64>().ok())
+                    .unwrap_or(risk_pressure)
+                    .clamp(0.0, 100.0);
+                Some(PendingEventState {
+                    id: event_id,
+                    name: event_name,
+                    risk_at_trigger,
+                })
+            }
+        } else {
+            None
+        };
 
         Ok(SaveData {
             save_version: parse_u32("save_version")?,
@@ -396,6 +433,7 @@ impl SaveManager {
                 risk_pressure,
                 event_history,
                 last_event_at,
+                pending_event,
             },
             created_at_unix: parse_u64("created_at_unix")?,
             updated_at_unix: parse_u64("updated_at_unix")?,
@@ -523,7 +561,7 @@ fn parse_templates(
 mod tests {
     use super::{CURRENT_SAVE_VERSION, SaveData, SaveManager};
     use crate::content::Content;
-    use crate::game::Game;
+    use crate::game::{Game, PendingEventState};
     use std::time::{SystemTime, UNIX_EPOCH};
 
     fn make_temp_dir() -> std::path::PathBuf {
@@ -559,6 +597,11 @@ mod tests {
         state.risk_pressure = 44.0;
         state.event_history = vec!["E-III-01:局部失稳".to_string()];
         state.last_event_at = 120;
+        state.pending_event = Some(PendingEventState {
+            id: "E-III-02".to_string(),
+            name: "紧急维护窗".to_string(),
+            risk_at_trigger: 44.0,
+        });
 
         for i in 0..5 {
             let save = SaveData {
@@ -582,6 +625,7 @@ mod tests {
         assert_eq!(loaded.game_state.risk_pressure, 44.0);
         assert_eq!(loaded.game_state.event_history.len(), 1);
         assert_eq!(loaded.game_state.last_event_at, 120);
+        assert!(loaded.game_state.pending_event.is_some());
         assert!(temp.join("backups/save.1.json").exists());
         assert!(temp.join("backups/save.2.json").exists());
         assert!(temp.join("backups/save.3.json").exists());

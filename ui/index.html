@@ -4,7 +4,7 @@
  * @Autor:'zhanglin'
  * @Date: 2026-02-12 17:18:00
  * @LastEditors: 'zhanglin'
- * @LastEditTime: 2026-02-13 15:40:00
+ * @LastEditTime: 2026-02-13 16:25:00
  -->
 <!doctype html>
 <html lang="zh-CN">
@@ -364,6 +364,13 @@
         </div>
 
         <div class="card">
+          <div class="subtitle">阶段III事件（待处理）</div>
+          <div class="tiny" id="eventHint">当前无待处理事件。</div>
+          <div class="breakthrough-list" id="eventPanel"></div>
+          <div class="logs" id="eventReplay" style="margin-top: 10px;"></div>
+        </div>
+
+        <div class="card">
           <div class="subtitle">已选择突破</div>
           <div class="chips" id="cards"></div>
         </div>
@@ -502,6 +509,9 @@
     const milestonesEl = document.getElementById('milestones');
     const choicesEl = document.getElementById('choices');
     const breakthroughHintEl = document.getElementById('breakthroughHint');
+    const eventHintEl = document.getElementById('eventHint');
+    const eventPanelEl = document.getElementById('eventPanel');
+    const eventReplayEl = document.getElementById('eventReplay');
     const bottleneckNameEl = document.getElementById('bottleneckName');
     const bottleneckReasonEl = document.getElementById('bottleneckReason');
     const synergyChipsEl = document.getElementById('synergyChips');
@@ -652,6 +662,28 @@
         breakthroughHintEl.textContent = '当前无待选择突破。推进里程碑可触发下一次抽牌。';
         choicesEl.innerHTML = '';
       }
+
+      if (snapshot.pending_event) {
+        eventHintEl.textContent = `事件待处理：${snapshot.pending_event.name}（触发风险 ${Number(snapshot.pending_event.risk_at_trigger || 0).toFixed(1)}）`;
+        eventPanelEl.innerHTML = `
+          <div class="breakthrough-item">
+            <div class="breakthrough-title">${snapshot.pending_event.name} <span class="tiny">(${snapshot.pending_event.id})</span></div>
+            <div class="tiny">请先处理事件，再继续推进 Tick。</div>
+            <div class="actions" style="margin-top: 8px;">
+              <button data-event-choice="stabilize" class="secondary-btn">稳态处理</button>
+              <button data-event-choice="overclock">激进处理</button>
+              <button data-event-choice="contain" class="danger-btn">隔离处置</button>
+            </div>
+          </div>
+        `;
+      } else {
+        eventHintEl.textContent = '当前无待处理事件。';
+        eventPanelEl.innerHTML = '';
+      }
+
+      eventReplayEl.innerHTML = snapshot.recent_events?.length
+        ? snapshot.recent_events.map((item) => `<div class="log">${item}</div>`).join('')
+        : '<div class="log">暂无事件回放</div>';
 
       logsEl.innerHTML = snapshot.logs.length
         ? snapshot.logs.map((l) => `<div class="log">${l}</div>`).join('')
@@ -885,6 +917,18 @@
         return;
       }
       await callAndRender(`选择突破 ${cardId}`, 'choose_gate1_breakthrough', { cardId });
+    });
+
+    eventPanelEl.addEventListener('click', async (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLButtonElement)) {
+        return;
+      }
+      const choice = target.dataset.eventChoice;
+      if (!choice) {
+        return;
+      }
+      await callAndRender(`处理事件 ${choice}`, 'resolve_stage3_event_gate3', { choice });
     });
 
     window.addEventListener('error', (event) => {

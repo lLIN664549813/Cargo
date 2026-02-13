@@ -4,12 +4,12 @@
  * @Autor:'zhanglin'
  * @Date: 2026-02-12 17:18:00
  * @LastEditors: 'zhanglin'
- * @LastEditTime: 2026-02-13 15:40:00
+ * @LastEditTime: 2026-02-13 16:25:00
  */
 
 use metabolic_singularity::content::{Card, CardEffect, Content, Faction, Rarity};
 use metabolic_singularity::game::{
-    Bottleneck, Game, QueueActionKind, QueuePolicyConfig, TemplateProfile,
+    Bottleneck, Game, PendingEventState, QueueActionKind, QueuePolicyConfig, TemplateProfile,
 };
 use metabolic_singularity::script::{Condition, Metric, Operator, Rule};
 use std::sync::Mutex;
@@ -39,7 +39,21 @@ fn run_gate1_ticks(state: State<'_, AppState>, seconds: u64) -> Result<UiSnapsho
         if !session.game.state.breakthroughs.pending_choices.is_empty() {
             return Err("存在待选择突破，请先完成 3 选 1 或重抽".to_string());
         }
+        if session.game.state.pending_event.is_some() {
+            return Err("存在待处理事件，请先选择事件处理策略".to_string());
+        }
         session.game.tick(seconds.max(1));
+        Ok(session.snapshot())
+    })
+}
+
+#[tauri::command]
+fn resolve_stage3_event_gate3(
+    state: State<'_, AppState>,
+    choice: String,
+) -> Result<UiSnapshot, String> {
+    with_session(&state, |session| {
+        session.game.resolve_stage_three_event(&choice)?;
         Ok(session.snapshot())
     })
 }
@@ -176,6 +190,16 @@ fn run_gate1_regression(seconds: u64) -> Result<RegressionReport, String> {
     let mut highlights = Vec::new();
 
     for _ in 0..target_seconds {
+        if session.game.state.pending_event.is_some() {
+            session
+                .game
+                .resolve_stage_three_event("stabilize")
+                .map_err(|e| format!("回归自动处理事件失败: {e}"))?;
+            if highlights.len() < 10 {
+                highlights.push("自动处理阶段III事件: stabilize".to_string());
+            }
+        }
+
         if !session.game.state.breakthroughs.pending_choices.is_empty() {
             let pick = session.game.state.breakthroughs.pending_choices[0].clone();
             session
@@ -279,6 +303,10 @@ fn detect_regression_anomalies(game: &Game, anomalies: &mut Vec<String>) {
     if game.state.stage == 0 || game.state.stage > 7 {
         push_unique(anomalies, "阶段编号越界，状态机异常");
     }
+
+    if !(0.0..=100.0).contains(&game.state.risk_pressure) {
+        push_unique(anomalies, "风险值超出约束范围 [0, 100]");
+    }
 }
 
 fn push_unique(target: &mut Vec<String>, message: &str) {
@@ -349,6 +377,12 @@ impl Gate1Session {
             .filter_map(|card_id| self.game.content.cards.iter().find(|card| &card.id == card_id))
             .map(UiCardChoice::from_card)
             .collect();
+        let pending_event = self
+            .game
+            .state
+            .pending_event
+            .as_ref()
+            .map(UiPendingEvent::from_state);
 
         let mut milestones = self
             .game
@@ -366,6 +400,7 @@ impl Gate1Session {
             milestones,
             selected_cards: self.game.state.breakthroughs.selected_cards.clone(),
             pending_choices,
+            pending_event,
             rerolls_left: self.game.state.breakthroughs.rerolls_left,
             unlocked_rerolls: self.game.state.breakthroughs.unlocked_rerolls,
             bottleneck,
@@ -411,6 +446,15 @@ impl Gate1Session {
             risk_pressure: self.game.state.risk_pressure,
             event_count: self.game.state.event_history.len() as u32,
             last_event: self.game.state.event_history.last().cloned().unwrap_or_default(),
+            recent_events: self
+                .game
+                .state
+                .event_history
+                .iter()
+                .rev()
+                .take(8)
+                .cloned()
+                .collect(),
             active_template_id: self.game.state.active_template_id.clone(),
             templates: self
                 .game
@@ -501,6 +545,7 @@ struct UiSnapshot {
     milestones: Vec<String>,
     selected_cards: Vec<String>,
     pending_choices: Vec<UiCardChoice>,
+    pending_event: Option<UiPendingEvent>,
     rerolls_left: u32,
     unlocked_rerolls: u32,
     bottleneck: String,
@@ -520,11 +565,29 @@ struct UiSnapshot {
     risk_pressure: f64,
     event_count: u32,
     last_event: String,
+    recent_events: Vec<String>,
     active_template_id: String,
     templates: Vec<UiTemplate>,
     offline_seconds: u64,
     offline_cap_seconds: u64,
     logs: Vec<String>,
+}
+
+#[derive(serde::Serialize)]
+struct UiPendingEvent {
+    id: String,
+    name: String,
+    risk_at_trigger: f64,
+}
+
+impl UiPendingEvent {
+    fn from_state(state: &PendingEventState) -> Self {
+        Self {
+            id: state.id.clone(),
+            name: state.name.clone(),
+            risk_at_trigger: state.risk_at_trigger,
+        }
+    }
 }
 
 #[derive(serde::Serialize)]
@@ -867,6 +930,7 @@ pub fn run() {
             init_gate1_session,
             get_gate1_snapshot,
             run_gate1_ticks,
+            resolve_stage3_event_gate3,
             choose_gate1_breakthrough,
             reroll_gate1_breakthrough,
             evolution_reset_gate1,

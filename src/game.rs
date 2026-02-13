@@ -4,7 +4,7 @@
  * @Autor:'zhanglin'
  * @Date: 2026-02-12 16:24:00
  * @LastEditors: 'zhanglin'
- * @LastEditTime: 2026-02-13 15:40:00
+ * @LastEditTime: 2026-02-13 16:25:00
  */
 
 use crate::content::{Card, CardEffect, Content, Faction, Rarity};
@@ -105,6 +105,13 @@ pub struct OfflinePool {
 }
 
 #[derive(Debug, Clone)]
+pub struct PendingEventState {
+    pub id: String,
+    pub name: String,
+    pub risk_at_trigger: f64,
+}
+
+#[derive(Debug, Clone)]
 struct StageThreeEventTemplate {
     id: &'static str,
     name: &'static str,
@@ -140,6 +147,7 @@ pub struct GameState {
     pub risk_pressure: f64,
     pub event_history: Vec<String>,
     pub last_event_at: u64,
+    pub pending_event: Option<PendingEventState>,
 }
 
 #[derive(Debug, Clone)]
@@ -196,6 +204,7 @@ impl Game {
                 risk_pressure: 0.0,
                 event_history: Vec::new(),
                 last_event_at: 0,
+                pending_event: None,
             },
         })
     }
@@ -439,6 +448,9 @@ impl Game {
     }
 
     pub fn choose_breakthrough(&mut self, card_id: &str) -> Result<(), String> {
+        if self.state.pending_event.is_some() {
+            return Err("存在待处理事件，请先选择事件处理策略".to_string());
+        }
         if self.slot_usage() >= self.slot_capacity() {
             return Err(format!(
                 "突破槽位已满（{}/{}），请先推进阶段扩容",
@@ -503,9 +515,100 @@ impl Game {
         self.state.resources.organization = 0.0;
         self.state.resources.entropy = 8.0;
         self.state.stage = 1;
+        self.state.risk_pressure = 0.0;
+        self.state.pending_event = None;
 
         self.state.breakthroughs.rerolls_left = self.state.breakthroughs.unlocked_rerolls;
         self.state.offline_pool.seconds = self.state.offline_pool.seconds / 2;
+    }
+
+    pub fn resolve_stage_three_event(&mut self, choice: &str) -> Result<(), String> {
+        let pending = self
+            .state
+            .pending_event
+            .clone()
+            .ok_or_else(|| "当前没有待处理事件".to_string())?;
+        let templates = stage_three_event_templates();
+        let event = templates
+            .iter()
+            .find(|item| item.id == pending.id)
+            .ok_or_else(|| format!("事件模板不存在: {}", pending.id))?;
+
+        let strategy = choice.trim().to_ascii_lowercase();
+        let (
+            strategy_text,
+            risk_drop,
+            energy_delta,
+            matter_delta,
+            knowledge_delta,
+            organization_delta,
+            entropy_delta,
+            entropy_relief_delta,
+        ) = match strategy.as_str() {
+            "stabilize" => (
+                "稳态处理",
+                event.risk_drop + 2.0,
+                event.energy_delta,
+                event.matter_delta,
+                event.knowledge_delta,
+                event.organization_delta,
+                event.entropy_delta - 1.5,
+                event.entropy_relief_delta + 0.004,
+            ),
+            "overclock" => (
+                "激进处理",
+                (event.risk_drop - 2.0).max(3.0),
+                event.energy_delta + 8.0,
+                event.matter_delta + 6.0,
+                event.knowledge_delta + 2.0,
+                event.organization_delta - 2.0,
+                event.entropy_delta + 4.0,
+                event.entropy_relief_delta - 0.004,
+            ),
+            "contain" => (
+                "隔离处置",
+                event.risk_drop + 6.0,
+                event.energy_delta - 6.0,
+                event.matter_delta - 6.0,
+                event.knowledge_delta - 1.0,
+                event.organization_delta + 1.0,
+                event.entropy_delta - 4.0,
+                event.entropy_relief_delta + 0.008,
+            ),
+            _ => return Err("事件处理策略非法，可选 stabilize / overclock / contain".to_string()),
+        };
+
+        self.state.resources.energy =
+            (self.state.resources.energy + energy_delta).clamp(0.0, 500.0);
+        self.state.resources.matter =
+            (self.state.resources.matter + matter_delta).clamp(0.0, 500.0);
+        self.state.resources.knowledge =
+            (self.state.resources.knowledge + knowledge_delta).clamp(0.0, 500.0);
+        self.state.resources.organization =
+            (self.state.resources.organization + organization_delta).clamp(0.0, 500.0);
+        self.state.resources.entropy =
+            (self.state.resources.entropy + entropy_delta).clamp(0.0, 200.0);
+        self.state.rates.entropy_relief_per_sec =
+            (self.state.rates.entropy_relief_per_sec + entropy_relief_delta).max(0.0);
+        self.state.risk_pressure = (self.state.risk_pressure - risk_drop).clamp(0.0, 100.0);
+
+        self.state
+            .event_history
+            .push(format!("{}:{}:{}", event.id, event.name, strategy_text));
+        self.state.logs.push(format!(
+            "阶段III事件处理: {} -> {}（风险 {:.1}）",
+            event.name, strategy_text, self.state.risk_pressure
+        ));
+        self.state.pending_event = None;
+
+        if event.reward_breakthrough && self.state.breakthroughs.pending_choices.is_empty() {
+            self.trigger_breakthrough_choices();
+            self.state
+                .logs
+                .push("事件奖励: 触发突破 3 选 1".to_string());
+        }
+
+        Ok(())
     }
 
     fn apply_script_rules(&mut self) {
@@ -591,6 +694,9 @@ impl Game {
         if self.state.action_queue.is_empty() {
             return;
         }
+        if self.state.pending_event.is_some() {
+            return;
+        }
         if !self.state.breakthroughs.pending_choices.is_empty() {
             return;
         }
@@ -605,6 +711,9 @@ impl Game {
 
     fn apply_queue_policy(&mut self) {
         if !self.state.queue_policy.enabled {
+            return;
+        }
+        if self.state.pending_event.is_some() {
             return;
         }
         if !self.state.breakthroughs.pending_choices.is_empty() {
@@ -725,6 +834,12 @@ impl Game {
         if self.state.stage < 3 {
             return;
         }
+        if !self.state.breakthroughs.pending_choices.is_empty() {
+            return;
+        }
+        if self.state.pending_event.is_some() {
+            return;
+        }
         if self.state.elapsed_seconds < self.state.last_event_at + 30 {
             return;
         }
@@ -736,39 +851,16 @@ impl Game {
             return;
         }
 
-        self.apply_stage_three_event(event);
-    }
-
-    fn apply_stage_three_event(&mut self, event: &StageThreeEventTemplate) {
-        self.state.resources.energy =
-            (self.state.resources.energy + event.energy_delta).clamp(0.0, 500.0);
-        self.state.resources.matter =
-            (self.state.resources.matter + event.matter_delta).clamp(0.0, 500.0);
-        self.state.resources.knowledge =
-            (self.state.resources.knowledge + event.knowledge_delta).clamp(0.0, 500.0);
-        self.state.resources.organization =
-            (self.state.resources.organization + event.organization_delta).clamp(0.0, 500.0);
-        self.state.resources.entropy =
-            (self.state.resources.entropy + event.entropy_delta).clamp(0.0, 200.0);
-        self.state.rates.entropy_relief_per_sec =
-            (self.state.rates.entropy_relief_per_sec + event.entropy_relief_delta).max(0.0);
-
-        self.state.risk_pressure = (self.state.risk_pressure - event.risk_drop).clamp(0.0, 100.0);
+        self.state.pending_event = Some(PendingEventState {
+            id: event.id.to_string(),
+            name: event.name.to_string(),
+            risk_at_trigger: self.state.risk_pressure,
+        });
         self.state.last_event_at = self.state.elapsed_seconds;
-        self.state
-            .event_history
-            .push(format!("{}:{}", event.id, event.name));
         self.state.logs.push(format!(
-            "阶段III事件触发: {}（风险 {:.1}）",
+            "阶段III事件待处理: {}（风险 {:.1}）",
             event.name, self.state.risk_pressure
         ));
-
-        if event.reward_breakthrough && self.state.breakthroughs.pending_choices.is_empty() {
-            self.trigger_breakthrough_choices();
-            self.state
-                .logs
-                .push("事件奖励: 触发突破 3 选 1".to_string());
-        }
     }
 
     fn update_bottleneck(&mut self) {
@@ -1464,8 +1556,43 @@ mod tests {
 
         game.trigger_stage_three_event_if_needed();
 
-        assert_eq!(game.state.event_history.len(), 1);
+        assert!(game.state.pending_event.is_some());
         assert!(game.state.last_event_at > 0);
+        assert_eq!(game.state.event_history.len(), 0);
+    }
+
+    #[test]
+    fn should_resolve_stage_three_event_and_record_history() {
+        let mut game = Game::new(Content::stage_one_two_full()).expect("游戏初始化失败");
+        game.state.stage = 3;
+        game.state.elapsed_seconds = 100;
+        game.state.risk_pressure = 90.0;
+        game.trigger_stage_three_event_if_needed();
+
+        game.resolve_stage_three_event("stabilize")
+            .expect("事件处理失败");
+
+        assert!(game.state.pending_event.is_none());
+        assert_eq!(game.state.event_history.len(), 1);
+        assert!(game.state.event_history[0].contains("稳态处理"));
         assert!(game.state.risk_pressure < 90.0);
+    }
+
+    #[test]
+    fn should_support_contain_strategy_for_stage_three_event() {
+        let mut game = Game::new(Content::stage_one_two_full()).expect("游戏初始化失败");
+        game.state.stage = 3;
+        game.state.elapsed_seconds = 100;
+        game.state.risk_pressure = 90.0;
+        game.trigger_stage_three_event_if_needed();
+
+        let risk_before = game.state.risk_pressure;
+        game.resolve_stage_three_event("contain")
+            .expect("事件处理失败");
+
+        assert!(game.state.pending_event.is_none());
+        assert_eq!(game.state.event_history.len(), 1);
+        assert!(game.state.event_history[0].contains("隔离处置"));
+        assert!(game.state.risk_pressure < risk_before);
     }
 }

@@ -1,0 +1,930 @@
+<!--
+ * @Description: '《代谢奇点》Tauri 前端静态页：Gate1 可玩交互面板'
+ * @Version: 1.0
+ * @Autor:'zhanglin'
+ * @Date: 2026-02-12 17:18:00
+ * @LastEditors: 'zhanglin'
+ * @LastEditTime: 2026-02-13 15:40:00
+ -->
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>代谢奇点</title>
+  <style>
+    :root {
+      --bg: #0f141a;
+      --panel: #17212b;
+      --panel-soft: #1d2a36;
+      --text: #e8f0f7;
+      --muted: #9ab0c3;
+      --accent: #4ca0ff;
+      --success: #3bcf8e;
+      --warn: #f0b429;
+      --danger: #e25555;
+      --border: #2b3b4a;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: Inter, Roboto, "Segoe UI", sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top left, #182431, var(--bg));
+      color: var(--text);
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    .container {
+      max-width: 1140px;
+      margin: 0 auto;
+      display: grid;
+      gap: 16px;
+    }
+
+    .card {
+      background: linear-gradient(180deg, var(--panel), var(--panel-soft));
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 8px 18px rgba(0, 0, 0, 0.2);
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .title {
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    input[type="number"] {
+      width: 110px;
+      background: #0f1720;
+      border: 1px solid #2f4356;
+      border-radius: 8px;
+      color: var(--text);
+      padding: 8px 10px;
+      outline: none;
+    }
+
+    button {
+      border: 0;
+      background: var(--accent);
+      color: #fff;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.12s ease;
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+    }
+
+    button:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .secondary-btn {
+      background: #2a3a4a;
+    }
+
+    .danger-btn {
+      background: #8e3940;
+    }
+
+    .board {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 16px;
+    }
+
+    .stack {
+      display: grid;
+      gap: 16px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 10px;
+    }
+
+    .metric {
+      background: #0f1720;
+      border: 1px solid #2a3948;
+      border-radius: 8px;
+      padding: 12px;
+    }
+
+    .metric .k {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .metric .v {
+      font-size: 20px;
+      font-weight: 700;
+    }
+
+    .chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .chip {
+      font-size: 12px;
+      border-radius: 999px;
+      padding: 6px 10px;
+      background: #0f1720;
+      border: 1px solid #2f4356;
+      color: var(--text);
+    }
+
+    .breakthrough-list {
+      display: grid;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .breakthrough-item {
+      border: 1px solid #2f4356;
+      border-radius: 10px;
+      padding: 12px;
+      background: #101922;
+      display: grid;
+      gap: 8px;
+    }
+
+    .breakthrough-title {
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .tiny {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .tiny-grid {
+      display: grid;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .effects {
+      display: grid;
+      gap: 4px;
+      color: #d4e3ef;
+      font-size: 12px;
+    }
+
+    .template-list {
+      display: grid;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .template-item {
+      border: 1px solid #2f4356;
+      border-radius: 10px;
+      padding: 10px;
+      background: #101922;
+      display: grid;
+      gap: 6px;
+    }
+
+    .template-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .template-form {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .logs {
+      display: grid;
+      gap: 6px;
+      max-height: 280px;
+      overflow: auto;
+      padding-right: 4px;
+    }
+
+    .log {
+      font-size: 13px;
+      padding: 8px 10px;
+      background: #101922;
+      border-radius: 8px;
+      border: 1px solid #2a3948;
+      color: var(--muted);
+    }
+
+    .status {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .ok { color: var(--success); }
+    .warn { color: var(--warn); }
+    .danger { color: var(--danger); }
+
+    .fallback-layer {
+      position: fixed;
+      inset: 0;
+      background: rgba(6, 10, 14, 0.88);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      z-index: 1000;
+    }
+
+    .fallback-panel {
+      width: min(760px, 96vw);
+      border: 1px solid #3a4c5e;
+      border-radius: 12px;
+      background: linear-gradient(180deg, #1a2632, #141d26);
+      padding: 18px;
+      display: grid;
+      gap: 10px;
+      box-shadow: 0 16px 32px rgba(0, 0, 0, 0.28);
+    }
+
+    .fallback-title {
+      font-size: 20px;
+      font-weight: 700;
+      color: #ffd7d7;
+    }
+
+    .fallback-desc {
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .fallback-detail {
+      margin: 0;
+      padding: 10px;
+      border-radius: 8px;
+      background: #0f1720;
+      border: 1px solid #33475b;
+      color: #f4c5c5;
+      font-size: 12px;
+      max-height: 240px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .fallback-actions {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    @media (max-width: 980px) {
+      .board {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card header">
+      <div>
+        <div class="title">代谢奇点 · Gate1 可玩交互</div>
+        <div class="subtitle">玩家手动决策优先（选牌 / 重抽 / 重置）</div>
+      </div>
+      <div class="actions">
+        <button id="initBtn" class="secondary-btn">新会话</button>
+        <input id="seconds" type="number" value="60" min="1" max="3600" />
+        <button id="runBtn">推进 Tick</button>
+        <button id="rerollBtn" class="secondary-btn">重抽突破</button>
+        <button id="resetBtn" class="danger-btn">进化重置</button>
+        <input id="regressionSeconds" type="number" value="1800" min="300" max="7200" />
+        <button id="runRegressionBtn" class="secondary-btn">运行回归</button>
+      </div>
+    </div>
+
+    <div class="status" id="status">准备就绪</div>
+
+    <div class="board">
+      <div class="stack">
+        <div class="card">
+          <div class="subtitle">资源与净速率</div>
+          <div class="grid" id="metrics"></div>
+        </div>
+
+        <div class="card">
+          <div class="subtitle">突破候选（3 选 1）</div>
+          <div class="tiny" id="breakthroughHint">当前无待选择突破。</div>
+          <div class="breakthrough-list" id="choices"></div>
+        </div>
+
+        <div class="card">
+          <div class="subtitle">已选择突破</div>
+          <div class="chips" id="cards"></div>
+        </div>
+
+        <div class="card">
+          <div class="subtitle">模板编辑与切换（Gate2 起步）</div>
+          <div class="tiny">当前激活模板：<span id="activeTemplate">balanced</span></div>
+          <div id="templates" class="template-list"></div>
+          <div class="template-form">
+            <input id="tplId" type="text" placeholder="模板ID（如 custom_a）" />
+            <input id="tplName" type="text" placeholder="模板名称" />
+            <input id="tplEnergy" type="number" step="0.01" min="0.2" max="3" value="1" />
+            <input id="tplMatter" type="number" step="0.01" min="0.2" max="3" value="1" />
+            <input id="tplKnowledge" type="number" step="0.01" min="0.2" max="3" value="1" />
+            <input id="tplOrg" type="number" step="0.01" min="0.2" max="3" value="1" />
+            <input id="tplEntropy" type="number" step="0.01" min="0.2" max="3" value="1" />
+            <button id="saveTemplateBtn" class="secondary-btn">保存模板</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="subtitle">队列系统（Gate2 起步）</div>
+          <div class="tiny">每秒自动执行 1 条队列动作；待选突破时自动暂停。</div>
+          <div class="template-form" style="margin-top: 10px;">
+            <label class="tiny"><input id="queuePolicyEnabled" type="checkbox" checked /> 策略启用</label>
+            <input id="queueEntropyHigh" type="number" step="1" min="10" max="150" value="72" placeholder="熵压高阈值" />
+            <input id="queueEntropyLow" type="number" step="1" min="0" max="100" value="35" placeholder="熵压低阈值" />
+            <input id="queueEnergyFloor" type="number" step="1" min="0" max="300" value="60" placeholder="增长能量阈值" />
+            <input id="queueMatterFloor" type="number" step="1" min="0" max="300" value="45" placeholder="增长物质阈值" />
+            <input id="queueCooldown" type="number" step="1" min="1" max="300" value="20" placeholder="策略冷却秒" />
+            <button id="applyQueuePolicyBtn" class="secondary-btn">应用策略</button>
+          </div>
+          <div class="actions" style="margin-top: 10px;">
+            <button id="runQueueBtn" class="secondary-btn">执行下一项</button>
+            <button id="enqueueFocusGrowthBtn" class="secondary-btn">入队 focus_growth</button>
+            <button id="enqueueFocusReliefBtn" class="secondary-btn">入队 focus_relief</button>
+          </div>
+          <div class="actions" style="margin-top: 10px;">
+            <select id="scriptPreset">
+              <option value="off">脚本模板：关闭</option>
+              <option value="balanced_auto">脚本模板：平衡自动</option>
+              <option value="relief_priority">脚本模板：熵压优先</option>
+              <option value="growth_priority">脚本模板：增长优先</option>
+            </select>
+            <button id="applyScriptPresetBtn" class="secondary-btn">应用脚本模板</button>
+          </div>
+          <div class="tiny" style="margin-top: 8px;">当前脚本规则数：<span id="scriptRuleCount">0</span></div>
+          <div class="tiny" style="margin-top: 4px;">最近事件：<span id="lastEvent">无</span></div>
+          <div id="queueList" class="logs" style="margin-top: 10px;"></div>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="card">
+          <div class="subtitle">瓶颈解释</div>
+          <div class="metric" style="margin-top: 10px;">
+            <div class="k">当前瓶颈</div>
+            <div class="v" id="bottleneckName">稳定</div>
+          </div>
+          <div class="tiny" id="bottleneckReason" style="margin-top: 10px;"></div>
+          <div class="chips" id="synergyChips" style="margin-top: 10px;"></div>
+        </div>
+
+        <div class="card">
+          <div class="subtitle">里程碑与离线池</div>
+          <div class="chips" id="milestones"></div>
+          <div class="tiny" id="offlineInfo" style="margin-top: 10px;"></div>
+        </div>
+
+        <div class="card">
+          <div class="subtitle">Gate1 稳定性回归</div>
+          <div class="tiny-grid">
+            <div id="regressionSummary" class="tiny">尚未执行回归。</div>
+            <div class="chips" id="regressionMeta"></div>
+            <button id="exportRegressionBtn" class="secondary-btn">导出回归报告</button>
+          </div>
+          <div class="logs" id="regressionDetails" style="margin-top: 10px;"></div>
+        </div>
+
+        <div class="card">
+          <div class="subtitle">最近日志</div>
+          <div class="logs" id="logs"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="fallbackLayer" class="fallback-layer hidden" role="alertdialog" aria-live="assertive">
+    <div class="fallback-panel">
+      <div class="fallback-title">前端运行异常</div>
+      <div class="fallback-desc" id="fallbackSummary">页面发生错误，已进入兜底模式。你可以尝试“重试读取”或“刷新窗口”。</div>
+      <pre class="fallback-detail" id="fallbackDetail"></pre>
+      <div class="fallback-actions">
+        <button id="fallbackRetryBtn">重试读取</button>
+        <button id="fallbackReloadBtn" class="secondary-btn">刷新窗口</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const initBtn = document.getElementById('initBtn');
+    const runBtn = document.getElementById('runBtn');
+    const rerollBtn = document.getElementById('rerollBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const secondsInput = document.getElementById('seconds');
+    const regressionSecondsInput = document.getElementById('regressionSeconds');
+    const runRegressionBtn = document.getElementById('runRegressionBtn');
+    const exportRegressionBtn = document.getElementById('exportRegressionBtn');
+    const metricsEl = document.getElementById('metrics');
+    const activeTemplateEl = document.getElementById('activeTemplate');
+    const templatesEl = document.getElementById('templates');
+    const tplIdInput = document.getElementById('tplId');
+    const tplNameInput = document.getElementById('tplName');
+    const tplEnergyInput = document.getElementById('tplEnergy');
+    const tplMatterInput = document.getElementById('tplMatter');
+    const tplKnowledgeInput = document.getElementById('tplKnowledge');
+    const tplOrgInput = document.getElementById('tplOrg');
+    const tplEntropyInput = document.getElementById('tplEntropy');
+    const saveTemplateBtn = document.getElementById('saveTemplateBtn');
+    const runQueueBtn = document.getElementById('runQueueBtn');
+    const enqueueFocusGrowthBtn = document.getElementById('enqueueFocusGrowthBtn');
+    const enqueueFocusReliefBtn = document.getElementById('enqueueFocusReliefBtn');
+    const scriptPresetSelect = document.getElementById('scriptPreset');
+    const applyScriptPresetBtn = document.getElementById('applyScriptPresetBtn');
+    const scriptRuleCountEl = document.getElementById('scriptRuleCount');
+    const lastEventEl = document.getElementById('lastEvent');
+    const queueListEl = document.getElementById('queueList');
+    const queuePolicyEnabledInput = document.getElementById('queuePolicyEnabled');
+    const queueEntropyHighInput = document.getElementById('queueEntropyHigh');
+    const queueEntropyLowInput = document.getElementById('queueEntropyLow');
+    const queueEnergyFloorInput = document.getElementById('queueEnergyFloor');
+    const queueMatterFloorInput = document.getElementById('queueMatterFloor');
+    const queueCooldownInput = document.getElementById('queueCooldown');
+    const applyQueuePolicyBtn = document.getElementById('applyQueuePolicyBtn');
+    const cardsEl = document.getElementById('cards');
+    const milestonesEl = document.getElementById('milestones');
+    const choicesEl = document.getElementById('choices');
+    const breakthroughHintEl = document.getElementById('breakthroughHint');
+    const bottleneckNameEl = document.getElementById('bottleneckName');
+    const bottleneckReasonEl = document.getElementById('bottleneckReason');
+    const synergyChipsEl = document.getElementById('synergyChips');
+    const offlineInfoEl = document.getElementById('offlineInfo');
+    const regressionSummaryEl = document.getElementById('regressionSummary');
+    const regressionMetaEl = document.getElementById('regressionMeta');
+    const regressionDetailsEl = document.getElementById('regressionDetails');
+    const logsEl = document.getElementById('logs');
+    const statusEl = document.getElementById('status');
+    const fallbackLayer = document.getElementById('fallbackLayer');
+    const fallbackSummary = document.getElementById('fallbackSummary');
+    const fallbackDetail = document.getElementById('fallbackDetail');
+    const fallbackRetryBtn = document.getElementById('fallbackRetryBtn');
+    const fallbackReloadBtn = document.getElementById('fallbackReloadBtn');
+
+    let working = false;
+    let lastRegressionReport = null;
+
+    function stringifyError(err) {
+      if (err instanceof Error) {
+        return `${err.name}: ${err.message}${err.stack ? `\n${err.stack}` : ''}`;
+      }
+      if (typeof err === 'string') {
+        return err;
+      }
+      try {
+        return JSON.stringify(err, null, 2);
+      } catch (jsonErr) {
+        return String(err ?? jsonErr);
+      }
+    }
+
+    function showFallback(error, source) {
+      fallbackSummary.textContent = `页面发生错误（来源：${source}）。可先重试读取；若持续失败请刷新窗口。`;
+      fallbackDetail.textContent = stringifyError(error);
+      fallbackLayer.classList.remove('hidden');
+    }
+
+    function hideFallback() {
+      fallbackLayer.classList.add('hidden');
+      fallbackDetail.textContent = '';
+    }
+
+    function setWorking(flag) {
+      working = flag;
+      initBtn.disabled = flag;
+      runBtn.disabled = flag;
+      rerollBtn.disabled = flag;
+      resetBtn.disabled = flag;
+      runRegressionBtn.disabled = flag;
+      exportRegressionBtn.disabled = flag;
+      saveTemplateBtn.disabled = flag;
+      runQueueBtn.disabled = flag;
+      enqueueFocusGrowthBtn.disabled = flag;
+      enqueueFocusReliefBtn.disabled = flag;
+      scriptPresetSelect.disabled = flag;
+      applyScriptPresetBtn.disabled = flag;
+      applyQueuePolicyBtn.disabled = flag;
+    }
+
+    function setStatus(text, level = 'warn') {
+      statusEl.textContent = text;
+      statusEl.className = `status ${level}`;
+    }
+
+    async function invokeTauri(command, args) {
+      if (!window.__TAURI__?.core?.invoke) {
+        throw new Error('未检测到 Tauri 运行环境');
+      }
+      return window.__TAURI__.core.invoke(command, args);
+    }
+
+    function render(snapshot) {
+      const metrics = [
+        ['阶段', snapshot.stage],
+        ['已运行(秒)', snapshot.elapsed_seconds],
+        ['里程碑数', snapshot.milestone_count],
+        ['突破槽位', `${snapshot.slot_used} / ${snapshot.slot_capacity}`],
+        ['队列长度', snapshot.queue_actions?.length ?? 0],
+        ['脚本规则数', snapshot.script_rule_count ?? 0],
+        ['风险值', Number(snapshot.risk_pressure ?? 0).toFixed(1)],
+        ['事件计数', snapshot.event_count ?? 0],
+        ['激活模板', snapshot.active_template_id],
+        ['可用重抽', `${snapshot.rerolls_left} / ${snapshot.unlocked_rerolls}`],
+        ['能量', snapshot.energy.toFixed(2)],
+        ['物质', snapshot.matter.toFixed(2)],
+        ['知识', snapshot.knowledge.toFixed(2)],
+        ['组织度', snapshot.organization.toFixed(2)],
+        ['熵压', snapshot.entropy.toFixed(2)],
+        ['能量净速率', `${snapshot.net_rates.energy_per_sec.toFixed(3)}/s`],
+        ['物质净速率', `${snapshot.net_rates.matter_per_sec.toFixed(3)}/s`],
+        ['知识净速率', `${snapshot.net_rates.knowledge_per_sec.toFixed(3)}/s`],
+        ['组织净速率', `${snapshot.net_rates.organization_per_sec.toFixed(3)}/s`],
+        ['熵变化速率', `${snapshot.net_rates.entropy_delta_per_sec.toFixed(3)}/s`],
+      ];
+
+      metricsEl.innerHTML = metrics
+        .map(([k, v]) => `<div class="metric"><div class="k">${k}</div><div class="v">${v}</div></div>`)
+        .join('');
+
+      cardsEl.innerHTML = snapshot.selected_cards.length
+        ? snapshot.selected_cards.map((cardId) => `<span class="chip">${cardId}</span>`).join('')
+        : '<span class="chip">暂无突破卡</span>';
+
+      milestonesEl.innerHTML = snapshot.milestones.length
+        ? snapshot.milestones.map((m) => `<span class="chip">${m}</span>`).join('')
+        : '<span class="chip">暂无里程碑</span>';
+
+      offlineInfoEl.textContent = `离线池：${snapshot.offline_seconds}s / ${snapshot.offline_cap_seconds}s`;
+
+      bottleneckNameEl.textContent = snapshot.bottleneck;
+      bottleneckReasonEl.textContent = snapshot.bottleneck_reason;
+      synergyChipsEl.innerHTML = snapshot.faction_synergy?.length
+        ? snapshot.faction_synergy.map((item) => `<span class="chip">${item.faction}协同 ${item.count}张 x${Number(item.bonus_mult).toFixed(2)}</span>`).join('')
+        : '<span class="chip">暂无协同</span>';
+      activeTemplateEl.textContent = snapshot.active_template_id;
+
+      templatesEl.innerHTML = snapshot.templates.length
+        ? snapshot.templates.map((template) => {
+          const activeTag = template.id === snapshot.active_template_id ? '（当前）' : '';
+          return `
+            <div class="template-item">
+              <div class="template-head">
+                <div>${template.name} <span class="tiny">${template.id}${activeTag}</span></div>
+                <div class="actions">
+                  <button class="secondary-btn" data-tpl-switch="${template.id}">切换</button>
+                  <button class="secondary-btn" data-tpl-enqueue="${template.id}">入队</button>
+                  <button class="danger-btn" data-tpl-delete="${template.id}">删除</button>
+                </div>
+              </div>
+              <div class="tiny">能量x${template.energy_mult.toFixed(2)} 物质x${template.matter_mult.toFixed(2)} 知识x${template.knowledge_mult.toFixed(2)} 组织x${template.organization_mult.toFixed(2)} 熵缓解x${template.entropy_relief_mult.toFixed(2)}</div>
+            </div>
+          `;
+        }).join('')
+        : '<div class="log">暂无模板</div>';
+
+      if (snapshot.pending_choices.length) {
+        breakthroughHintEl.textContent = `当前可选 ${snapshot.pending_choices.length} 张，请手动选择其一。`;
+        choicesEl.innerHTML = snapshot.pending_choices.map((choice) => `
+          <div class="breakthrough-item">
+            <div class="breakthrough-title">${choice.name} <span class="tiny">(${choice.id})</span></div>
+            <div class="tiny">阵营：${choice.faction} ｜ 稀有度：${choice.rarity}</div>
+            <div class="effects">${choice.effects.map((effect) => `<div>- ${effect}</div>`).join('')}</div>
+            <button data-card-id="${choice.id}">选择该突破</button>
+          </div>
+        `).join('');
+      } else {
+        breakthroughHintEl.textContent = '当前无待选择突破。推进里程碑可触发下一次抽牌。';
+        choicesEl.innerHTML = '';
+      }
+
+      logsEl.innerHTML = snapshot.logs.length
+        ? snapshot.logs.map((l) => `<div class="log">${l}</div>`).join('')
+        : '<div class="log">暂无日志</div>';
+
+      queueListEl.innerHTML = snapshot.queue_actions?.length
+        ? snapshot.queue_actions.map((action) => `<div class="log">#${action.id} ${action.summary} <button class="danger-btn" data-queue-remove="${action.id}">移除</button></div>`).join('')
+        : '<div class="log">队列为空</div>';
+
+      scriptRuleCountEl.textContent = String(snapshot.script_rule_count ?? 0);
+      lastEventEl.textContent = snapshot.last_event || '无';
+
+      if (snapshot.queue_policy) {
+        queuePolicyEnabledInput.checked = !!snapshot.queue_policy.enabled;
+        queueEntropyHighInput.value = Number(snapshot.queue_policy.entropy_high).toFixed(0);
+        queueEntropyLowInput.value = Number(snapshot.queue_policy.entropy_low).toFixed(0);
+        queueEnergyFloorInput.value = Number(snapshot.queue_policy.growth_energy_floor).toFixed(0);
+        queueMatterFloorInput.value = Number(snapshot.queue_policy.growth_matter_floor).toFixed(0);
+        queueCooldownInput.value = String(snapshot.queue_policy.decision_cooldown_secs ?? 20);
+      }
+    }
+
+    function renderRegression(report) {
+      const firstReset = report.first_reset_at_seconds == null
+        ? '未发生'
+        : `${report.first_reset_at_seconds}s`;
+      regressionSummaryEl.textContent = report.pass
+        ? '回归通过：未发现异常，且首次重置未超过 60 分钟。'
+        : '回归未通过：请根据异常与日志定位问题。';
+
+      const chips = [
+        `模拟时长 ${report.simulated_seconds}s`,
+        `重置次数 ${report.reset_count}`,
+        `首次重置 ${firstReset}`,
+        `最终阶段 ${report.final_stage}`,
+        `里程碑 ${report.milestone_count}`,
+        `已选突破 ${report.selected_card_count}`,
+        `末态瓶颈 ${report.bottleneck}`,
+      ];
+      regressionMetaEl.innerHTML = chips.map((text) => `<span class="chip">${text}</span>`).join('');
+
+      const details = [];
+      if (report.anomalies.length) {
+        details.push('<div class="log">【异常】' + report.anomalies.join(' ｜ ') + '</div>');
+      } else {
+        details.push('<div class="log">【异常】未发现</div>');
+      }
+      if (report.highlights.length) {
+        details.push(...report.highlights.map((item) => `<div class="log">【关键事件】${item}</div>`));
+      }
+      if (report.logs.length) {
+        details.push(...report.logs.slice(0, 10).map((item) => `<div class="log">【日志】${item}</div>`));
+      }
+      regressionDetailsEl.innerHTML = details.join('');
+    }
+
+    function downloadJson(filename, value) {
+      const text = JSON.stringify(value, null, 2);
+      const blob = new Blob([text], { type: 'application/json;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = filename;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    }
+
+    async function refreshSnapshot() {
+      const snapshot = await invokeTauri('get_gate1_snapshot');
+      render(snapshot);
+      return snapshot;
+    }
+
+    async function callAndRender(actionName, command, args = undefined) {
+      if (working) {
+        return;
+      }
+
+      setWorking(true);
+      hideFallback();
+      setStatus(`${actionName}执行中...`, 'warn');
+
+      try {
+        const snapshot = await invokeTauri(command, args);
+        render(snapshot);
+        setStatus(`${actionName}完成：阶段 ${snapshot.stage}，里程碑 ${snapshot.milestone_count}`, 'ok');
+      } catch (err) {
+        setStatus(`${actionName}失败：${err}`, 'danger');
+        showFallback(err, actionName);
+      } finally {
+        setWorking(false);
+      }
+    }
+
+    initBtn.addEventListener('click', async () => {
+      await callAndRender('初始化会话', 'init_gate1_session');
+    });
+
+    runBtn.addEventListener('click', async () => {
+      const seconds = Number(secondsInput.value || '60');
+      await callAndRender('推进 Tick', 'run_gate1_ticks', { seconds: Math.max(1, seconds) });
+    });
+
+    rerollBtn.addEventListener('click', async () => {
+      await callAndRender('重抽突破', 'reroll_gate1_breakthrough');
+    });
+
+    resetBtn.addEventListener('click', async () => {
+      await callAndRender('进化重置', 'evolution_reset_gate1');
+    });
+
+    templatesEl.addEventListener('click', async (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLButtonElement)) {
+        return;
+      }
+
+      const switchId = target.dataset.tplSwitch;
+      if (switchId) {
+        await callAndRender(`切换模板 ${switchId}`, 'set_active_template_gate2', { templateId: switchId });
+        return;
+      }
+
+      const deleteId = target.dataset.tplDelete;
+      if (deleteId) {
+        await callAndRender(`删除模板 ${deleteId}`, 'remove_template_gate2', { templateId: deleteId });
+        return;
+      }
+
+      const enqueueId = target.dataset.tplEnqueue;
+      if (enqueueId) {
+        await callAndRender(`队列新增模板 ${enqueueId}`, 'enqueue_template_queue_gate2', { templateId: enqueueId });
+      }
+    });
+
+    queueListEl.addEventListener('click', async (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLButtonElement)) {
+        return;
+      }
+      const removeId = target.dataset.queueRemove;
+      if (removeId) {
+        await callAndRender(`移除队列项 ${removeId}`, 'remove_queue_action_gate2', { actionId: Number(removeId) });
+      }
+    });
+
+    runQueueBtn.addEventListener('click', async () => {
+      await callAndRender('执行队列下一项', 'run_next_queue_action_gate2');
+    });
+
+    enqueueFocusGrowthBtn.addEventListener('click', async () => {
+      await callAndRender('队列新增 focus_growth', 'enqueue_focus_growth_queue_gate2');
+    });
+
+    enqueueFocusReliefBtn.addEventListener('click', async () => {
+      await callAndRender('队列新增 focus_relief', 'enqueue_focus_relief_queue_gate2');
+    });
+
+    applyScriptPresetBtn.addEventListener('click', async () => {
+      const presetId = scriptPresetSelect.value || 'off';
+      await callAndRender(`应用脚本模板 ${presetId}`, 'apply_script_preset_gate2', { presetId });
+    });
+
+    applyQueuePolicyBtn.addEventListener('click', async () => {
+      const payload = {
+        enabled: !!queuePolicyEnabledInput.checked,
+        entropy_high: Number(queueEntropyHighInput.value || '72'),
+        entropy_low: Number(queueEntropyLowInput.value || '35'),
+        growth_energy_floor: Number(queueEnergyFloorInput.value || '60'),
+        growth_matter_floor: Number(queueMatterFloorInput.value || '45'),
+        decision_cooldown_secs: Number(queueCooldownInput.value || '20'),
+      };
+      await callAndRender('更新队列策略', 'update_queue_policy_gate2', { policy: payload });
+    });
+
+    saveTemplateBtn.addEventListener('click', async () => {
+      const payload = {
+        id: (tplIdInput.value || '').trim(),
+        name: (tplNameInput.value || '').trim(),
+        energy_mult: Number(tplEnergyInput.value || '1'),
+        matter_mult: Number(tplMatterInput.value || '1'),
+        knowledge_mult: Number(tplKnowledgeInput.value || '1'),
+        organization_mult: Number(tplOrgInput.value || '1'),
+        entropy_relief_mult: Number(tplEntropyInput.value || '1'),
+      };
+      await callAndRender(`保存模板 ${payload.id || '未命名'}`, 'upsert_template_gate2', { template: payload });
+    });
+
+    runRegressionBtn.addEventListener('click', async () => {
+      if (working) {
+        return;
+      }
+
+      setWorking(true);
+      hideFallback();
+      setStatus('Gate1 回归执行中...', 'warn');
+
+      try {
+        const seconds = Number(regressionSecondsInput.value || '1800');
+        const report = await invokeTauri('run_gate1_regression', { seconds: Math.max(300, seconds) });
+        lastRegressionReport = report;
+        renderRegression(report);
+        setStatus(report.pass ? 'Gate1 回归通过' : 'Gate1 回归未通过', report.pass ? 'ok' : 'danger');
+      } catch (err) {
+        setStatus(`Gate1 回归失败：${err}`, 'danger');
+        showFallback(err, 'runRegression');
+      } finally {
+        setWorking(false);
+      }
+    });
+
+    exportRegressionBtn.addEventListener('click', () => {
+      if (!lastRegressionReport) {
+        setStatus('暂无可导出的回归报告，请先执行回归。', 'warn');
+        return;
+      }
+
+      const now = new Date();
+      const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}-${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}${String(now.getSeconds()).padStart(2, '0')}`;
+      downloadJson(`gate1-regression-${stamp}.json`, lastRegressionReport);
+      setStatus('回归报告已导出到下载目录', 'ok');
+    });
+
+    choicesEl.addEventListener('click', async (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLButtonElement)) {
+        return;
+      }
+      const cardId = target.dataset.cardId;
+      if (!cardId) {
+        return;
+      }
+      await callAndRender(`选择突破 ${cardId}`, 'choose_gate1_breakthrough', { cardId });
+    });
+
+    window.addEventListener('error', (event) => {
+      showFallback(event.error || event.message || '未知错误', 'window.error');
+    });
+
+    window.addEventListener('unhandledrejection', (event) => {
+      showFallback(event.reason || '未处理 Promise 异常', 'unhandledrejection');
+    });
+
+    fallbackRetryBtn.addEventListener('click', async () => {
+      try {
+        hideFallback();
+        await refreshSnapshot();
+        setStatus('快照读取成功', 'ok');
+      } catch (err) {
+        setStatus(`快照读取失败：${err}`, 'danger');
+        showFallback(err, 'retrySnapshot');
+      }
+    });
+
+    fallbackReloadBtn.addEventListener('click', () => {
+      window.location.reload();
+    });
+
+    (async () => {
+      try {
+        setWorking(true);
+        hideFallback();
+        setStatus('初始化会话中...', 'warn');
+        const snapshot = await invokeTauri('init_gate1_session');
+        render(snapshot);
+        setStatus(`初始化完成：阶段 ${snapshot.stage}，里程碑 ${snapshot.milestone_count}`, 'ok');
+      } catch (bootErr) {
+        setStatus(`初始化失败：${bootErr}`, 'danger');
+        showFallback(bootErr, 'bootstrap');
+      } finally {
+        setWorking(false);
+      }
+    })();
+  </script>
+</body>
+</html>

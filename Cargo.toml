@@ -1,0 +1,15 @@
+#
+# @Description: '《代谢奇点》Rust 核心工程配置'
+# @Version: 1.0
+# @Autor:'zhanglin'
+# @Date: 2026-02-12 16:24:00
+# @LastEditors: 'zhanglin'
+# @LastEditTime: 2026-02-12 16:39:00
+#
+
+[package]
+name = "metabolic_singularity"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]

@@ -1,0 +1,30 @@
+#
+# @Description: '《代谢奇点》Tauri 壳工程配置'
+# @Version: 1.0
+# @Autor:'zhanglin'
+# @Date: 2026-02-12 17:18:00
+# @LastEditors: 'zhanglin'
+# @LastEditTime: 2026-02-12 17:18:00
+#
+
+[package]
+name = "metabolic_singularity_tauri"
+version = "0.1.0"
+description = "Metabolic Singularity Desktop App"
+authors = ["zhanglin"]
+edition = "2021"
+rust-version = "1.77.2"
+
+[lib]
+name = "metabolic_singularity_tauri_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.5.4", features = [] }
+
+[dependencies]
+log = "0.4"
+metabolic_singularity = { path = ".." }
+serde = { version = "1.0", features = ["derive"] }
+tauri = { version = "2.10.0", features = [] }
+tauri-plugin-log = "2"
